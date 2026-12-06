@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2"},"description":"Tao ma VietQR thanh toan cho Thanh Phat PC, nhan thong bao MB Bank realtime","engines":{"node":">=18"},"main":"server.js","name":"qr-bank","scripts":{"start":"node server.js"},"version":"1.1.0"}

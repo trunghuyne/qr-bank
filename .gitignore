@@ -1,0 +1,12 @@
+# Du lieu giao dich that - KHONG commit len repo, nhat la repo public
+history.json
+transactions.json
+*.tmp-*
+
+# Bi mat
+.env
+.env.local
+
+# Node / Docker
+node_modules/
+npm-debug.log

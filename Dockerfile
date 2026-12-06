@@ -2,12 +2,13 @@ FROM node:18-alpine
 
 WORKDIR /app
 
-# Cài đặt express
-RUN npm init -y && npm install express
+COPY package.json ./
+RUN npm install --omit=dev
 
-# Copy các file dự án vào container
 COPY . .
 
 EXPOSE 80
+
+USER node
 
 CMD ["node", "server.js"]

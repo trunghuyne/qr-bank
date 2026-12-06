@@ -9,8 +9,18 @@ const HISTORY_FILE = path.join(__dirname, 'history.json');
 const TRANSACTIONS_FILE = path.join(__dirname, 'transactions.json');
 const TEMPLATES_FILE = path.join(__dirname, 'templates.json');
 const PREFIXES_FILE = path.join(__dirname, 'prefixes.json');
-const WEBHOOK_TOKEN = process.env.WEBHOOK_TOKEN || 'thanhphatpc-mb-2026';
-const ADMIN_PIN = process.env.ADMIN_PIN || '3964';
+// Bao mat: khong co gia tri mac dinh cho token/PIN trong code.
+// Dat WEBHOOK_TOKEN va ADMIN_PIN trong bien moi truong / file .env (xem .env.example).
+// Neu thieu, server dung khoi dong de khong chay voi khoa mac dinh da tung bi commit len repo public.
+const WEBHOOK_TOKEN = process.env.WEBHOOK_TOKEN;
+const ADMIN_PIN = process.env.ADMIN_PIN;
+const BANK_ACC = process.env.BANK_ACC || '98786879';
+const BANK_CODE = process.env.BANK_CODE || 'MBBank';
+const BANK_HOLDER = process.env.BANK_HOLDER || 'CONG TY TNHH TM VA DV THANH PHAT TECH';
+if (!WEBHOOK_TOKEN || !ADMIN_PIN) {
+    console.error('Thieu WEBHOOK_TOKEN hoac ADMIN_PIN trong bien moi truong. Tao file .env theo .env.example roi khoi dong lai.');
+    process.exit(1);
+}
 
 function verifyAdminPin(req, res) {
     const pin = String(req.headers['x-admin-pin'] || req.query.pin || req.body?.pin || '').trim();
@@ -26,7 +36,28 @@ let currentQrState = { amount: 0, des: '', updatedAt: Date.now() };
 
 app.use(express.json());
 app.use(express.text({ type: 'text/*' }));
-app.use(express.static(__dirname));
+
+// Chi phuc vu cac file giao dien cong khai. Chan truy cap truc tiep toi
+// file du lieu (*.json), code server (*.js), Dockerfile, .env...
+// Truoc day express.static(__dirname) cho phep tai /transactions.json,
+// /history.json va /server.js tu web.
+const PUBLIC_FILES = new Set(['index.html', 'display.html', 'logo.png']);
+app.use((req, res, next) => {
+    const reqPath = decodeURIComponent(req.path || '');
+    if (reqPath.startsWith('/api/')) return next();
+    if (reqPath === '/' || PUBLIC_FILES.has(reqPath.slice(1))) return next();
+    return res.status(404).send('Khong tim thay');
+});
+app.use(express.static(__dirname, { index: 'index.html' }));
+
+app.get('/api/health', (req, res) => {
+    res.json({ ok: true, time: new Date().toISOString() });
+});
+
+// Cau hinh ngan hang (khong chua secret) de giao dien lay tu server thay vi hardcode o 3 noi.
+app.get('/api/config', (req, res) => {
+    res.json({ bank: { acc: BANK_ACC, bank: BANK_CODE, holder: BANK_HOLDER } });
+});
 
 function readJsonArray(filePath) {
     if (!fs.existsSync(filePath)) {
@@ -42,7 +73,10 @@ function readJsonArray(filePath) {
 }
 
 function writeJsonArray(filePath, data) {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    // Ghi atomically: ghi file tam roi doi ten, tranh file JSON bi hong khi crash giua luc ghi.
+    const tmpPath = filePath + '.tmp-' + process.pid;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
 }
 
 function readHistory() {
@@ -65,6 +99,7 @@ app.get('/api/history', (req, res) => {
 
 // Lưu lịch sử mới vào file history.json
 app.post('/api/history', (req, res) => {
+    if (!verifyAdminPin(req, res)) return;
     const rawAmount = req.body?.amount;
     const numericAmount = Number(rawAmount);
     const cleanAmount = Number.isFinite(numericAmount) && numericAmount >= 0 ? String(Math.floor(numericAmount)) : '0';
@@ -95,6 +130,7 @@ app.post('/api/history', (req, res) => {
 
 // Xóa một mục lịch sử theo id
 app.delete('/api/history/:id', (req, res) => {
+    if (!verifyAdminPin(req, res)) return;
     const targetId = Number(req.params.id);
     const history = readHistory().filter(item => Number(item.id) !== targetId);
     writeHistory(history);
@@ -259,6 +295,7 @@ app.post('/api/bank-webhook', (req, res) => {
 
 // Xóa một giao dịch nhận tiền
 app.delete('/api/transactions/:id', (req, res) => {
+    if (!verifyAdminPin(req, res)) return;
     const targetId = Number(req.params.id);
     const transactions = readJsonArray(TRANSACTIONS_FILE).filter(item => Number(item.id) !== targetId);
     writeJsonArray(TRANSACTIONS_FILE, transactions);
@@ -320,6 +357,7 @@ app.get('/api/templates', (req, res) => {
 });
 
 app.put('/api/templates', (req, res) => {
+    if (!verifyAdminPin(req, res)) return;
     const cleaned = normalizeChipItems(req.body?.templates, false);
     writeJsonArray(TEMPLATES_FILE, cleaned);
     res.json({ success: true, templates: cleaned });
@@ -331,6 +369,7 @@ app.get('/api/prefixes', (req, res) => {
 });
 
 app.put('/api/prefixes', (req, res) => {
+    if (!verifyAdminPin(req, res)) return;
     const cleaned = normalizeChipItems(req.body?.prefixes, true);
     writeJsonArray(PREFIXES_FILE, cleaned);
     res.json({ success: true, prefixes: cleaned });
@@ -340,8 +379,8 @@ app.put('/api/prefixes', (req, res) => {
 app.get('/api/qr', (req, res) => {
     const amount = Number(req.query.amount) || 0;
     const des = encodeURIComponent(String(req.query.des || ''));
-    const holder = encodeURIComponent('CONG TY TNHH TM VA DV THANH PHAT TECH');
-    const url = `https://vietqr.app/img?acc=98786879&bank=MBBank&amount=${amount}&des=${des}&fullacc=true&holder=${holder}&template=compact&showinfo=true`;
+    const holder = encodeURIComponent(BANK_HOLDER);
+    const url = `https://vietqr.app/img?acc=${BANK_ACC}&bank=${BANK_CODE}&amount=${amount}&des=${des}&fullacc=true&holder=${holder}&template=compact&showinfo=true`;
 
     https.get(url, (qrRes) => {
         if (qrRes.statusCode !== 200) {

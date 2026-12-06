@@ -1222,6 +1222,15 @@
             border-color: var(--danger);
             color: #fff;
         }
+
+        @media print {
+            body { background: #fff; }
+            .topbar, .main-grid > section:first-child, .main-grid > section:last-child,
+            .incoming-panel, .pin-modal-backdrop, .share-actions { display: none !important; }
+            .app-shell { padding: 0; }
+            .main-grid { display: block; }
+            .qr-panel { box-shadow: none; border: none; }
+        }
     </style>
 </head>
 <body>
@@ -1351,6 +1360,7 @@
                     <button type="button" class="sec-btn" onclick="copyTransferInfo()">📝 Copy Nội Dung Chuyển Khoản</button>
                     <button type="button" class="sec-btn" onclick="downloadQR()">💾 Tải Ảnh PNG</button>
                     <button type="button" class="sec-btn" onclick="openCustomerDisplay()">🖥️ Màn hình phụ cho khách quét</button>
+                    <button type="button" class="sec-btn" onclick="window.print()">🖨️ In mã QR</button>
                 </div>
             </div>
         </section>
@@ -1393,6 +1403,11 @@
                 <span>Tổng nhận hôm nay:</span>
                 <strong id="todayTotalAmount">0 VNĐ</strong>
                 <span id="todayTotalCount">(0 giao dịch)</span>
+            </div>
+            <div class="tx-stat-pill">
+                <span>Tổng tháng này:</span>
+                <strong id="monthTotalAmount">0 VNĐ</strong>
+                <span id="monthTotalCount">(0 giao dịch)</span>
             </div>
             <div class="tx-stat-pill">
                 <span>Tổng theo bộ lọc:</span>
@@ -1451,11 +1466,26 @@
 <div class="toast" id="toast"></div>
 
 <script>
-    const BANK_INFO = {
+    // Thong tin ngan hang mac dinh (chi de hien thi truoc khi lay cau hinh tu server).
+    // Gia tri chinh thuc lay tu GET /api/config, cau hinh bang bien moi truong o server.
+    let BANK_INFO = {
         acc: '98786879',
         bank: 'MBBank',
         holder: 'CONG TY TNHH TM VA DV THANH PHAT TECH'
     };
+    async function loadBankConfig() {
+        try {
+            const res = await fetch('/api/config');
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.bank && data.bank.acc) {
+                    BANK_INFO = data.bank;
+                    const accEl = document.getElementById('bankAccText');
+                    if (accEl) accEl.textContent = BANK_INFO.acc;
+                }
+            }
+        } catch (e) { /* giu gia tri mac dinh neu server chua co /api/config */ }
+    }
 
     const HISTORY_PAGE_SIZE = 7;
     const TX_PAGE_SIZE = 10;
@@ -1649,7 +1679,7 @@
 
     async function persistPrefixes() {
         try {
-            const res = await fetch('/api/prefixes', {
+            const res = await adminFetch('/api/prefixes', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ prefixes: allPrefixes })
@@ -1782,7 +1812,7 @@
 
     async function persistTemplates() {
         try {
-            const res = await fetch('/api/templates', {
+            const res = await adminFetch('/api/templates', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ templates: allTemplates })
@@ -1942,7 +1972,7 @@
 
     async function saveHistory(amount, des) {
         try {
-            const res = await fetch('/api/history', {
+            const res = await adminFetch('/api/history', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ amount, des })
@@ -2120,7 +2150,7 @@
 
     async function deleteHistoryItem(id) {
         try {
-            const res = await fetch(`/api/history/${id}`, { method: 'DELETE' });
+            const res = await adminFetch(`/api/history/${id}`, { method: 'DELETE' });
             const data = await res.json();
             if (Array.isArray(data.history)) {
                 allHistory = data.history;
@@ -2132,6 +2162,36 @@
         } catch (err) {
             console.error('Lỗi khi xóa mục lịch sử:', err);
         }
+    }
+
+    // PIN admin luu tam trong sessionStorage (mat khi dong tab) de cac thao tac
+    // sua/xoa khong phai nhap lai lien tuc, nhung van phai nhap khi mo phien moi.
+    let cachedAdminPin = sessionStorage.getItem('qr-admin-pin') || '';
+    let pinRequestResolver = null;
+    function requestAdminPin(desc) {
+        return new Promise((resolve) => {
+            pinRequestResolver = resolve;
+            openPinModal(desc, async (pin) => { resolve(pin); return true; });
+        });
+    }
+    async function adminFetch(url, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (cachedAdminPin) headers['x-admin-pin'] = cachedAdminPin;
+        let res = await fetch(url, { ...options, headers });
+        if (res.status === 403) {
+            const pin = await requestAdminPin('Nhập mã PIN để tiếp tục thao tác này:');
+            if (!pin) return res;
+            cachedAdminPin = pin;
+            sessionStorage.setItem('qr-admin-pin', pin);
+            headers['x-admin-pin'] = pin;
+            res = await fetch(url, { ...options, headers });
+            if (res.status === 403) {
+                cachedAdminPin = '';
+                sessionStorage.removeItem('qr-admin-pin');
+                showToast('Mã PIN không đúng');
+            }
+        }
+        return res;
     }
 
     let pinSubmitCallback = null;
@@ -2147,6 +2207,11 @@
     }
 
     function closePinModal() {
+        if (pinRequestResolver) {
+            const resolve = pinRequestResolver;
+            pinRequestResolver = null;
+            resolve(null);
+        }
         pinSubmitCallback = null;
         document.getElementById('pinModal').classList.remove('active');
         document.getElementById('pinModalInput').value = '';
@@ -2181,6 +2246,7 @@
                     headers: { 'x-admin-pin': pin }
                 });
                 if (!res.ok) return false;
+                cachedAdminPin = pin; sessionStorage.setItem('qr-admin-pin', pin);
                 allHistory = [];
                 renderHistory();
                 showToast('Đã xóa toàn bộ lịch sử tạo mã');
@@ -2405,6 +2471,11 @@
     }
 
     function exportTransactionsCSV() {
+        const monthItems = allTransactions.filter(item => matchesDateFilter(item, 'month'));
+        const monthSum = monthItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        document.getElementById('monthTotalAmount').textContent = formatMoney(monthSum);
+        document.getElementById('monthTotalCount').textContent = `(${monthItems.length} giao dịch)`;
+
         const filtered = getFilteredTransactions();
         if (filtered.length === 0) {
             showToast('Không có giao dịch nào để xuất');
@@ -2564,7 +2635,7 @@
 
     async function deleteTransaction(id) {
         try {
-            const res = await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+            const res = await adminFetch(`/api/transactions/${id}`, { method: 'DELETE' });
             if (res.ok) {
                 const data = await res.json();
                 allTransactions = Array.isArray(data.transactions) ? data.transactions : allTransactions.filter(t => Number(t.id) !== id);
@@ -2585,6 +2656,7 @@
                     headers: { 'x-admin-pin': pin }
                 });
                 if (!res.ok) return false;
+                cachedAdminPin = pin; sessionStorage.setItem('qr-admin-pin', pin);
                 allTransactions = [];
                 renderTransactions();
                 renderHistory();
@@ -2659,6 +2731,7 @@
     });
 
     window.onload = function() {
+        loadBankConfig();
         updateAmountPreview();
         updateDesCounter();
         loadPrefixes();
