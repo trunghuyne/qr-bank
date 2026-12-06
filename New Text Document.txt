@@ -1,0 +1,4 @@
+docker rm -f qr
+docker build -t qr .
+docker compose up -d
+docker run -d -p 8082:80 --name qr qr

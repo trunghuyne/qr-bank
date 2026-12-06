@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "label": "CTY",
+    "value": "CTY "
+  },
+  {
+    "id": 2,
+    "label": "HKD",
+    "value": "HKD "
+  },
+  {
+    "id": 3,
+    "label": "ANH",
+    "value": "ANH "
+  },
+  {
+    "id": 4,
+    "label": "CHI",
+    "value": "CHI "
+  }
+]

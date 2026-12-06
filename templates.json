@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "label": "TT HD ...",
+    "value": "TT HD ",
+    "accent": true
+  },
+  {
+    "id": 2,
+    "label": "TT TIEN MUA HANG",
+    "value": "TT TIEN MUA HANG",
+    "accent": true
+  },
+  {
+    "id": 3,
+    "label": "TT SO CON LAI HD ...",
+    "value": "TT SO CON LAI HD ",
+    "accent": false
+  },
+  {
+    "id": 4,
+    "label": "CHUYEN KHOAN",
+    "value": "CHUYEN KHOAN",
+    "accent": false
+  }
+]

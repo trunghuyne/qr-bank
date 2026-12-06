@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Màn Hình Thanh Toán VietQR - THÀNH PHÁT PC</title>
+    <style>
+        :root {
+            --primary: #0066cc;
+            --success: #16a34a;
+            --success-soft: #f0fdf4;
+            --bg: #eef2f6;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .display-card {
+            position: relative;
+            width: 100%;
+            max-width: 540px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
+            padding: 24px 26px;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            background: linear-gradient(135deg, #ff6b00, #ff8c00);
+            color: #fff;
+            font-weight: 800;
+            font-size: 13px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: var(--success-soft);
+            color: var(--success);
+            border: 1px solid #bbf7d0;
+        }
+
+        .status-pill.offline {
+            background: #fef2f2;
+            color: #dc2626;
+            border-color: #fecaca;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        h1 {
+            margin: 0 0 14px 0;
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .summary-box {
+            background: var(--success-soft);
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+        }
+
+        .amount-text {
+            font-size: 30px;
+            font-weight: 800;
+            color: var(--success);
+            line-height: 1.2;
+        }
+
+        .des-text {
+            margin-top: 6px;
+            font-size: 15px;
+            font-weight: 700;
+            color: #1e293b;
+            word-break: break-word;
+        }
+
+        .qr-frame {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 320px;
+        }
+
+        .qr-frame img {
+            max-width: 100%;
+            max-height: 430px;
+            object-fit: contain;
+            display: block;
+            border-radius: 8px;
+        }
+
+        .paid-overlay {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: rgba(240, 253, 244, 0.96);
+            backdrop-filter: blur(4px);
+            padding: 24px;
+            z-index: 10;
+        }
+
+        .paid-overlay.active {
+            display: flex;
+        }
+
+        .paid-icon {
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            background: var(--success);
+            color: #fff;
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 26px rgba(22, 163, 74, 0.32);
+        }
+
+        .paid-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #15803d;
+        }
+
+        .paid-detail {
+            font-size: 16px;
+            font-weight: 700;
+            color: #166534;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body>
+    <div class="display-card">
+        <div class="brand-row">
+            <span class="brand-badge">THÀNH PHÁT PC</span>
+            <span class="status-pill offline" id="statusPill">
+                <span class="status-dot"></span>
+                <span id="statusText">Đang kết nối...</span>
+            </span>
+        </div>
+
+        <h1>Mời quý khách quét mã để thanh toán</h1>
+
+        <div class="summary-box">
+            <div class="amount-text" id="displayAmount">0 VNĐ</div>
+            <div class="des-text" id="displayDes">Chưa có nội dung chuyển khoản</div>
+        </div>
+
+        <div class="qr-frame">
+            <img id="displayQrImg" src="" alt="VietQR Thanh Toán">
+        </div>
+
+        <div class="paid-overlay" id="paidOverlay">
+            <div class="paid-icon">✓</div>
+            <div class="paid-title">ĐÃ THANH TOÁN THÀNH CÔNG</div>
+            <div class="paid-detail" id="paidDetail"></div>
+        </div>
+    </div>
+
+    <script>
+        const BANK_INFO = {
+            acc: '98786879',
+            bank: 'MBBank',
+            holder: 'CONG TY TNHH TM VA DV THANH PHAT TECH'
+        };
+
+        let activeQr = { amount: 0, des: '' };
+
+        function removeVietnameseTones(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D');
+        }
+
+        function formatMoney(amount) {
+            const num = Number(amount) || 0;
+            return new Intl.NumberFormat('vi-VN').format(num) + ' VNĐ';
+        }
+
+        function applyQrState(state) {
+            const amount = Number(state?.amount) > 0 ? Math.floor(Number(state.amount)) : 0;
+            const des = String(state?.des || '').trim();
+            activeQr = { amount, des };
+
+            document.getElementById('paidOverlay').classList.remove('active');
+            document.getElementById('displayAmount').textContent = formatMoney(amount);
+            document.getElementById('displayDes').textContent = des || 'Chưa có nội dung chuyển khoản';
+            document.getElementById('displayQrImg').src =
+                `https://vietqr.app/img?acc=${BANK_INFO.acc}&bank=${BANK_INFO.bank}&amount=${amount}&des=${encodeURIComponent(des)}&fullacc=true&holder=${encodeURIComponent(BANK_INFO.holder)}&template=compact&showinfo=true`;
+        }
+
+        function checkPaid(tx) {
+            if (!activeQr.amount || Number(tx.amount) !== Number(activeQr.amount)) return;
+            const qrDesNorm = removeVietnameseTones((activeQr.des || '').trim().toUpperCase());
+            const txDesNorm = removeVietnameseTones((tx.des || '').trim().toUpperCase());
+            if (!qrDesNorm || txDesNorm.includes(qrDesNorm) || qrDesNorm.includes(txDesNorm)) {
+                const senderInfo = tx.sender && tx.sender !== 'Không rõ' ? ` • Từ: ${tx.sender}` : '';
+                document.getElementById('paidDetail').textContent = `+${formatMoney(tx.amount)}${senderInfo}`;
+                document.getElementById('paidOverlay').classList.add('active');
+            }
+        }
+
+        function connectStream() {
+            const pill = document.getElementById('statusPill');
+            const text = document.getElementById('statusText');
+            const es = new EventSource('/api/transactions/stream');
+
+            es.onopen = () => {
+                pill.classList.remove('offline');
+                text.textContent = 'Đang chờ quét';
+            };
+
+            es.addEventListener('qr_update', (event) => {
+                try {
+                    applyQrState(JSON.parse(event.data));
+                } catch (e) {}
+            });
+
+            es.onmessage = (event) => {
+                try {
+                    const tx = JSON.parse(event.data);
+                    if (tx && tx.id) checkPaid(tx);
+                } catch (e) {}
+            };
+
+            es.onerror = () => {
+                pill.classList.add('offline');
+                text.textContent = 'Đang kết nối lại...';
+            };
+        }
+
+        async function init() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('amount') || params.has('des')) {
+                applyQrState({
+                    amount: Number(params.get('amount')) || 0,
+                    des: params.get('des') || ''
+                });
+            } else {
+                try {
+                    const res = await fetch('/api/current-qr');
+                    if (res.ok) {
+                        applyQrState(await res.json());
+                    } else {
+                        applyQrState({ amount: 0, des: '' });
+                    }
+                } catch (e) {
+                    applyQrState({ amount: 0, des: '' });
+                }
+            }
+            connectStream();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

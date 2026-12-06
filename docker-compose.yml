@@ -1,0 +1,16 @@
+#version: "3.8"
+services:
+  qr-app:
+    build: .
+    container_name: qr
+    ports:
+      - 8085:80
+    volumes:
+      - ./history.json:/app/history.json
+      - ./transactions.json:/app/transactions.json
+      - ./templates.json:/app/templates.json
+      - ./prefixes.json:/app/prefixes.json
+    restart: always
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+networks: {}
