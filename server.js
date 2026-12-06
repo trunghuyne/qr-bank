@@ -45,7 +45,9 @@ const PUBLIC_FILES = new Set(['index.html', 'display.html', 'logo.png']);
 app.use((req, res, next) => {
     const reqPath = decodeURIComponent(req.path || '');
     if (reqPath.startsWith('/api/')) return next();
-    if (reqPath === '/' || PUBLIC_FILES.has(reqPath.slice(1))) return next();
+    // /display la route rieng cua server (app.get('/display') o duoi), phai cho qua
+    // middleware nay thi moi toi duoc route do. Truoc day thieu no nen /display tra 404.
+    if (reqPath === '/' || reqPath === '/display' || PUBLIC_FILES.has(reqPath.slice(1))) return next();
     return res.status(404).send('Khong tim thay');
 });
 app.use(express.static(__dirname, { index: 'index.html' }));

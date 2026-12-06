@@ -1223,14 +1223,6 @@
             color: #fff;
         }
 
-        @media print {
-            body { background: #fff; }
-            .topbar, .main-grid > section:first-child, .main-grid > section:last-child,
-            .incoming-panel, .pin-modal-backdrop, .share-actions { display: none !important; }
-            .app-shell { padding: 0; }
-            .main-grid { display: block; }
-            .qr-panel { box-shadow: none; border: none; }
-        }
     </style>
 </head>
 <body>
@@ -1360,7 +1352,6 @@
                     <button type="button" class="sec-btn" onclick="copyTransferInfo()">📝 Copy Nội Dung Chuyển Khoản</button>
                     <button type="button" class="sec-btn" onclick="downloadQR()">💾 Tải Ảnh PNG</button>
                     <button type="button" class="sec-btn" onclick="openCustomerDisplay()">🖥️ Màn hình phụ cho khách quét</button>
-                    <button type="button" class="sec-btn" onclick="window.print()">🖨️ In mã QR</button>
                 </div>
             </div>
         </section>
